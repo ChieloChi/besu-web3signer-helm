@@ -1,0 +1,20 @@
+Besu + Web3Signer have been deployed in namespace "{{ .Release.Namespace }}".
+
+1. Check ExternalSecret sync and pod readiness:
+   kubectl get secretstore,externalsecret,secret,pods,pvc -n {{ .Release.Namespace }}
+
+2. Port-forward Web3Signer (HTTP API on :9000):
+   kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "besu-web3signer.web3signerName" . }} 9000:{{ .Values.web3signer.http.port }}
+
+3. Verify Web3Signer health & loaded signing account:
+   curl -s http://localhost:9000/healthcheck
+   curl -s -X POST http://localhost:9000 -H "Content-Type: application/json" \
+     -d '{"jsonrpc":"2.0","method":"eth_accounts","params":[],"id":1}'
+
+4. Send a signed transaction through Web3Signer -> Besu (replace <FROM_ADDRESS> with the address returned by eth_accounts):
+   curl -s -X POST http://localhost:9000 -H "Content-Type: application/json" \
+     -d '{"jsonrpc":"2.0","method":"eth_sendTransaction","params":[{"from":"<FROM_ADDRESS>","to":"0x627306090abaB3A6e1400e9345bC60c78a8BEf57","value":"0xde0b6b3a7640000"}],"id":2}'
+
+5. Inspect the latest mined block:
+   curl -s -X POST http://localhost:9000 -H "Content-Type: application/json" \
+     -d '{"jsonrpc":"2.0","method":"eth_getBlockByNumber","params":["latest",true],"id":3}'

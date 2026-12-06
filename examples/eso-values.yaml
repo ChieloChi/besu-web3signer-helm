@@ -1,0 +1,15 @@
+# Local kind development values for External Secrets Operator (ESO)
+# Usage:
+#   helm upgrade --install external-secrets external-secrets/external-secrets \
+#     -n external-secrets --create-namespace \
+#     -f examples/eso-values.yaml
+
+installCRDs: true
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi

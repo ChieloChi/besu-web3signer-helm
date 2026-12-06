@@ -1,0 +1,49 @@
+{{- if and .Values.besu.enabled .Values.besu.genesis.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "besu-web3signer.besuName" . }}-genesis
+  labels:
+    {{- include "besu-web3signer.besuLabels" . | nindent 4 }}
+  {{- with .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+data:
+  genesis.json: |
+    {
+      "config": {
+        "chainId": {{ .Values.besu.chainId }},
+        "homesteadBlock": 0,
+        "eip150Block": 0,
+        "eip155Block": 0,
+        "eip158Block": 0,
+        "byzantiumBlock": 0,
+        "constantinopleBlock": 0,
+        "petersburgBlock": 0,
+        "istanbulBlock": 0,
+        "berlinBlock": 0,
+        "londonBlock": 0,
+        "qbft": {
+          "blockperiodseconds": {{ .Values.besu.genesis.blockPeriodSeconds }},
+          "epochlength": 30000,
+          "requesttimeoutseconds": 5
+        }
+      },
+      "nonce": "0x0",
+      "timestamp": "0x0",
+      "extraData": "0xf83aa00000000000000000000000000000000000000000000000000000000000000000d594{{ .Values.besu.genesis.validatorAddress | trimPrefix "0x" }}c080c0",
+      "gasLimit": "0x1fffffffffffff",
+      "difficulty": "0x1",
+      "mixHash": "0x63746963616c2062797a616e74696e65206661756c7420746f6c6572616e6365",
+      "coinbase": "0x0000000000000000000000000000000000000000",
+      "alloc": {
+        "fe3b557e8fb62b89f4916b721be55ceb828dbd73": {
+          "balance": "0xad78ebc5ac6200000"
+        },
+        "627306090abaB3A6e1400e9345bC60c78a8BEf57": {
+          "balance": "90000000000000000000000"
+        }
+      }
+    }
+{{- end }}

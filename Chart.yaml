@@ -1,0 +1,20 @@
+apiVersion: v2
+name: besu-web3signer
+description: Hardened Kubernetes Helm chart deploying Hyperledger Besu (Ethereum execution client) alongside Consensys Web3Signer (remote signing service)
+type: application
+version: 0.1.0
+appVersion: "26.11.3"
+keywords:
+  - ethereum
+  - consensys
+  - besu
+  - web3signer
+  - blockchain
+home: https://github.com/besu-eth/besu
+sources:
+  - https://github.com/besu-eth/besu
+  - https://github.com/Consensys-Incorporated/web3signer
+maintainers:
+  - name: ChieloChi
+    email: chielosophia@gmail.com
+    url: https://github.com/ChieloChi

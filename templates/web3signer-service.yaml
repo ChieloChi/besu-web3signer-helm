@@ -1,0 +1,28 @@
+{{- if .Values.web3signer.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "besu-web3signer.web3signerName" . }}
+  labels:
+    {{- include "besu-web3signer.web3signerLabels" . | nindent 4 }}
+  {{- $annotations := mergeOverwrite (deepCopy .Values.commonAnnotations) .Values.web3signer.service.annotations }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.web3signer.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.web3signer.http.port }}
+      targetPort: http
+      protocol: TCP
+    {{- if .Values.web3signer.metrics.enabled }}
+    - name: metrics
+      port: {{ .Values.web3signer.metrics.port }}
+      targetPort: metrics
+      protocol: TCP
+    {{- end }}
+  selector:
+    {{- include "besu-web3signer.web3signerSelectorLabels" . | nindent 4 }}
+{{- end }}

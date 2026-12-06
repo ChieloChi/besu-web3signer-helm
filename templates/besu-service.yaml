@@ -1,0 +1,36 @@
+{{- if .Values.besu.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "besu-web3signer.besuName" . }}
+  labels:
+    {{- include "besu-web3signer.besuLabels" . | nindent 4 }}
+  {{- $annotations := mergeOverwrite (deepCopy .Values.commonAnnotations) .Values.besu.service.annotations }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.besu.service.type }}
+  ports:
+    {{- if .Values.besu.rpc.httpEnabled }}
+    - name: rpc-http
+      port: {{ .Values.besu.rpc.httpPort }}
+      targetPort: rpc-http
+      protocol: TCP
+    {{- end }}
+    {{- if .Values.besu.rpc.wsEnabled }}
+    - name: rpc-ws
+      port: {{ .Values.besu.rpc.wsPort }}
+      targetPort: rpc-ws
+      protocol: TCP
+    {{- end }}
+    {{- if .Values.besu.metrics.enabled }}
+    - name: metrics
+      port: {{ .Values.besu.metrics.port }}
+      targetPort: metrics
+      protocol: TCP
+    {{- end }}
+  selector:
+    {{- include "besu-web3signer.besuSelectorLabels" . | nindent 4 }}
+{{- end }}

@@ -1,0 +1,204 @@
+{{- if .Values.besu.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "besu-web3signer.besuName" . }}
+  labels:
+    {{- include "besu-web3signer.besuLabels" . | nindent 4 }}
+  {{- with .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  serviceName: {{ include "besu-web3signer.besuName" . }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "besu-web3signer.besuSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "besu-web3signer.besuSelectorLabels" . | nindent 8 }}
+        {{- with .Values.besu.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.besu.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "besu-web3signer.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
+      terminationGracePeriodSeconds: {{ .Values.besu.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- toYaml .Values.besu.podSecurityContext | nindent 8 }}
+      containers:
+        - name: besu
+          image: "{{ .Values.besu.image.repository }}:{{ .Values.besu.image.tag }}"
+          imagePullPolicy: {{ .Values.besu.image.pullPolicy }}
+          args:
+            {{- if .Values.besu.genesis.enabled }}
+            - "--genesis-file=/etc/besu/genesis/genesis.json"
+            - "--node-private-key-file=/etc/besu/nodekey/key"
+            {{- else if .Values.besu.network }}
+            - "--network={{ .Values.besu.network }}"
+            {{- end }}
+            - "--data-path=/opt/besu/data"
+            - "--min-gas-price=0"
+            {{- if .Values.besu.rpc.httpEnabled }}
+            - "--rpc-http-enabled"
+            - "--rpc-http-host=0.0.0.0"
+            - "--rpc-http-port={{ .Values.besu.rpc.httpPort }}"
+            - "--rpc-http-api={{ .Values.besu.rpc.httpApi }}"
+            - "--rpc-http-cors-origins={{ .Values.besu.rpc.corsOrigins }}"
+            - "--host-allowlist={{ .Values.besu.rpc.hostAllowlist }}"
+            {{- end }}
+            {{- if .Values.besu.rpc.wsEnabled }}
+            - "--rpc-ws-enabled"
+            - "--rpc-ws-host=0.0.0.0"
+            - "--rpc-ws-port={{ .Values.besu.rpc.wsPort }}"
+            {{- end }}
+            {{- if not .Values.besu.p2p.enabled }}
+            - "--p2p-enabled=false"
+            {{- else }}
+            - "--p2p-port={{ .Values.besu.p2p.port }}"
+            {{- if not .Values.besu.p2p.discoveryEnabled }}
+            - "--discovery-enabled=false"
+            {{- end }}
+            {{- end }}
+            {{- if .Values.besu.metrics.enabled }}
+            - "--metrics-enabled=true"
+            - "--metrics-host=0.0.0.0"
+            - "--metrics-port={{ .Values.besu.metrics.port }}"
+            {{- end }}
+            {{- range .Values.besu.extraArgs }}
+            - {{ . | quote }}
+            {{- end }}
+          env:
+            - name: BESU_PID_PATH
+              value: "/tmp/pid"
+            {{- if .Values.besu.jvmOpts }}
+            - name: BESU_OPTS
+              value: {{ .Values.besu.jvmOpts | quote }}
+            {{- end }}
+          ports:
+            {{- if .Values.besu.rpc.httpEnabled }}
+            - name: rpc-http
+              containerPort: {{ .Values.besu.rpc.httpPort }}
+              protocol: TCP
+            {{- end }}
+            {{- if .Values.besu.rpc.wsEnabled }}
+            - name: rpc-ws
+              containerPort: {{ .Values.besu.rpc.wsPort }}
+              protocol: TCP
+            {{- end }}
+            {{- if .Values.besu.p2p.enabled }}
+            - name: p2p-tcp
+              containerPort: {{ .Values.besu.p2p.port }}
+              protocol: TCP
+            - name: p2p-udp
+              containerPort: {{ .Values.besu.p2p.port }}
+              protocol: UDP
+            {{- end }}
+            {{- if .Values.besu.metrics.enabled }}
+            - name: metrics
+              containerPort: {{ .Values.besu.metrics.port }}
+              protocol: TCP
+            {{- end }}
+          securityContext:
+            {{- toYaml .Values.besu.securityContext | nindent 12 }}
+          {{- if .Values.besu.probes.startup.enabled }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.besu.probes.startup.path }}
+              port: rpc-http
+            initialDelaySeconds: {{ .Values.besu.probes.startup.initialDelaySeconds }}
+            periodSeconds: {{ .Values.besu.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.besu.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.besu.probes.startup.failureThreshold }}
+          {{- end }}
+          {{- if .Values.besu.probes.readiness.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.besu.probes.readiness.path }}
+              port: rpc-http
+            initialDelaySeconds: {{ .Values.besu.probes.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.besu.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.besu.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.besu.probes.readiness.failureThreshold }}
+          {{- end }}
+          {{- if .Values.besu.probes.liveness.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.besu.probes.liveness.path }}
+              port: rpc-http
+            initialDelaySeconds: {{ .Values.besu.probes.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.besu.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.besu.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.besu.probes.liveness.failureThreshold }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.besu.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /opt/besu/data
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.besu.genesis.enabled }}
+            - name: genesis
+              mountPath: /etc/besu/genesis
+              readOnly: true
+            - name: nodekey
+              mountPath: /etc/besu/nodekey
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        {{- if .Values.besu.genesis.enabled }}
+        - name: genesis
+          configMap:
+            name: {{ include "besu-web3signer.besuName" . }}-genesis
+        - name: nodekey
+          secret:
+            secretName: {{ include "besu-web3signer.besuName" . }}-nodekey
+            defaultMode: 0440
+        {{- end }}
+        {{- if not .Values.besu.persistence.enabled }}
+        - name: data
+          emptyDir: {}
+        {{- end }}
+      {{- with .Values.besu.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.besu.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.besu.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if .Values.besu.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "besu-web3signer.besuSelectorLabels" . | nindent 10 }}
+      spec:
+        accessModes:
+          - {{ .Values.besu.persistence.accessMode }}
+        {{- if .Values.besu.persistence.storageClass }}
+        storageClassName: {{ .Values.besu.persistence.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.besu.persistence.size }}
+  {{- end }}
+{{- end }}

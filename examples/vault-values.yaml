@@ -1,0 +1,23 @@
+# Local kind development values for HashiCorp Vault
+# Usage:
+#   helm upgrade --install vault hashicorp/vault \
+#     -n vault --create-namespace \
+#     -f examples/vault-values.yaml
+
+server:
+  dev:
+    enabled: true
+    devRootToken: "root"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+injector:
+  enabled: false
+
+ui:
+  enabled: true

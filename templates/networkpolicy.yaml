@@ -1,0 +1,133 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- if .Values.besu.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "besu-web3signer.besuName" . }}
+  labels:
+    {{- include "besu-web3signer.besuLabels" . | nindent 4 }}
+  {{- with .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "besu-web3signer.besuSelectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    {{- if .Values.besu.rpc.httpEnabled }}
+    # Allow JSON-RPC traffic ONLY from Web3Signer pods
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "besu-web3signer.web3signerSelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.besu.rpc.httpPort }}
+        {{- if .Values.besu.rpc.wsEnabled }}
+        - protocol: TCP
+          port: {{ .Values.besu.rpc.wsPort }}
+        {{- end }}
+    {{- end }}
+    {{- if .Values.besu.p2p.enabled }}
+    # Allow P2P traffic between Besu peers
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "besu-web3signer.besuSelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.besu.p2p.port }}
+        - protocol: UDP
+          port: {{ .Values.besu.p2p.port }}
+    {{- end }}
+    {{- if .Values.besu.metrics.enabled }}
+    # Allow Prometheus metrics scraping
+    - from:
+        - namespaceSelector:
+            {{- toYaml .Values.networkPolicy.metricsNamespaceSelector | nindent 12 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.besu.metrics.port }}
+    {{- end }}
+  egress:
+    # Allow cluster DNS resolution
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- if .Values.besu.p2p.enabled }}
+    # Allow P2P egress to Besu peers
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "besu-web3signer.besuSelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.besu.p2p.port }}
+        - protocol: UDP
+          port: {{ .Values.besu.p2p.port }}
+    {{- end }}
+{{- end }}
+---
+{{- if .Values.web3signer.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "besu-web3signer.web3signerName" . }}
+  labels:
+    {{- include "besu-web3signer.web3signerLabels" . | nindent 4 }}
+  {{- with .Values.commonAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "besu-web3signer.web3signerSelectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow signing API traffic only from authorized peers (same namespace by default)
+    - from:
+        {{- if .Values.networkPolicy.web3signerAllowedIngress }}
+        {{- toYaml .Values.networkPolicy.web3signerAllowedIngress | nindent 8 }}
+        {{- else }}
+        - podSelector: {}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.web3signer.http.port }}
+    {{- if .Values.web3signer.metrics.enabled }}
+    # Allow Prometheus metrics scraping
+    - from:
+        - namespaceSelector:
+            {{- toYaml .Values.networkPolicy.metricsNamespaceSelector | nindent 12 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.web3signer.metrics.port }}
+    {{- end }}
+  egress:
+    # Allow cluster DNS resolution
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- if .Values.besu.enabled }}
+    # Allow forwarding signed transactions ONLY to Besu RPC
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "besu-web3signer.besuSelectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.web3signer.downstream.httpPort }}
+    {{- end }}
+{{- end }}
+{{- end }}
